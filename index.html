@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="th">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{margin:0}[hidden]{display:none!important}</style>
+<title>สไลด์พร้อมจด</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@600;700&family=Sarabun:wght@400;600;700&display=swap">
+<style>
+  /* layout: ตัวควบคุมซ้าย ตัวอย่างหน้ากระดาษขวา จอแคบเรียงลงมา */
+  :root {
+    --bg: #eef1f5; --panel: #ffffff; --fg: #1c2530; --muted: #5b6776;
+    --line: #cbd3de; --accent: #1f4e79; --on-accent: #ffffff; --bad: #b91c1c;
+    --display: "Anuphan", "Leelawadee UI", sans-serif;
+    --body: "Sarabun", "Leelawadee UI", Tahoma, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #12171e; --panel: #1b222c; --fg: #e6ebf2; --muted: #9aa7b8;
+      --line: #35404f; --accent: #8fc0ec; --on-accent: #0d1a27; --bad: #fca5a5; color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #12171e; --panel: #1b222c; --fg: #e6ebf2; --muted: #9aa7b8;
+    --line: #35404f; --accent: #8fc0ec; --on-accent: #0d1a27; --bad: #fca5a5; color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body { background: var(--bg); color: var(--fg); font: 16px/1.6 var(--body); }
+  .wrap { max-width: 1040px; margin: 0 auto; padding-block: 32px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  h1 { font: 700 2rem/1.25 var(--display); color: var(--accent); margin: 0; }
+  header p { margin: 4px 0 24px; color: var(--muted); }
+  .grid { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 24px; align-items: start; }
+  @media (max-width: 760px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+  .controls { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  .drop { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    min-height: 160px; padding: 20px; text-align: center; background: var(--panel); border: 2px dashed var(--line); border-radius: 10px; cursor: pointer; }
+  .drop strong { font: 600 1.1rem var(--display); overflow-wrap: anywhere; }
+  .drop span { color: var(--muted); font-size: .9rem; }
+  .drop.over, .drop:hover, .drop:focus-within { border-color: var(--accent); }
+  .drop:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .drop input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+  fieldset { margin: 0; padding: 0; border: 0; display: flex; flex-wrap: wrap; gap: 8px 20px; }
+  legend { font-weight: 700; padding: 0; margin-bottom: 4px; }
+  fieldset label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+  input[type="radio"] { accent-color: var(--accent); }
+  .status { min-height: 1.6em; overflow-wrap: anywhere; }
+  .status.bad { color: var(--bad); }
+  button { font: 600 1.05rem var(--display); padding: 12px 20px; border: 0; border-radius: 8px; background: var(--accent); color: var(--on-accent); cursor: pointer; }
+  button:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+  .fine { margin: 0; color: var(--muted); font-size: .85rem; }
+  figure { margin: 0; min-width: 0; }
+  svg { display: block; width: 100%; height: auto; background: #fff; border: 1px solid var(--line); border-radius: 4px; }
+  figcaption { margin-top: 6px; color: var(--muted); font-size: .85rem; }
+</style>
+
+<main class="wrap">
+  <header>
+    <h1>สไลด์พร้อมจด</h1>
+    <p>แปลง PDF สไลด์เป็นหน้า A4 แนวนอน มีที่ให้จดข้างสไลด์และใต้สไลด์</p>
+  </header>
+  <div class="grid">
+    <section class="controls">
+      <label class="drop" id="drop">
+        <input type="file" id="file" accept=".pdf,application/pdf">
+        <strong id="dropTitle">ลากไฟล์ PDF มาวาง</strong>
+        <span id="dropHint">หรือกดเพื่อเลือกไฟล์</span>
+      </label>
+      <fieldset id="styleSet">
+        <legend>พื้นที่จด</legend>
+        <label><input type="radio" name="style" id="styleLines" value="lines" checked>มีเส้นบรรทัด</label>
+        <label><input type="radio" name="style" id="styleBlank" value="blank">ว่างเปล่า</label>
+      </fieldset>
+      <div class="status" id="status" role="status" aria-live="polite"></div>
+      <button id="save" type="button" hidden>ดาวน์โหลด PDF</button>
+      <p class="fine">ไฟล์ถูกแปลงในเบราว์เซอร์ของคุณ ไม่ได้อัปโหลดไปที่ใด</p>
+    </section>
+    <figure>
+      <svg viewBox="0 0 842 595" role="img" aria-label="ตัวอย่างการจัดหน้า สไลด์อยู่ซ้ายบน พื้นที่จดอยู่ขวาและด้านล่าง">
+        <g font-family="Sarabun, Tahoma, sans-serif">
+          <text x="24" y="34" font-size="12" font-weight="700" fill="#1f4e79">สไลด์ 1/24</text>
+          <text x="462" y="34" font-size="10" font-weight="700" fill="#1f4e79">โน้ต</text>
+          <line x1="462" y1="40" x2="818" y2="40" stroke="#1f4e79" stroke-width="1"/>
+          <rect x="24" y="52" width="420" height="236" fill="#f4f6f9" stroke="#b3b3b3"/>
+          <g fill="#c3ccd8">
+            <rect x="52" y="82" width="230" height="18"/>
+            <rect x="52" y="128" width="320" height="9"/>
+            <rect x="52" y="154" width="280" height="9"/>
+            <rect x="52" y="180" width="340" height="9"/>
+            <rect x="52" y="206" width="190" height="9"/>
+          </g>
+          <g id="ruled"></g>
+        </g>
+      </svg>
+      <figcaption>ตัวอย่างการจัดหน้าสำหรับสไลด์ 16:9</figcaption>
+    </figure>
+  </div>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<script id="core">
+// การจัดหน้าตรงกับ build_pdf.py --blank (หน่วย pt, วัดจากมุมบนซ้าย)
+const L = { W: 842, H: 595, left: 24, top: 52, slideW: 420, bottom: 28, rightX: 462, rightEnd: 818, gap: 18 };
+
+async function makeNotesPdf(PDFLib, bytes, opts, onProgress = async () => {}) {
+  const { PDFDocument, PDFName, PDFDict, PDFArray, PDFNumber, PDFRef, PDFStream, PDFObjectCopier, StandardFonts, rgb,
+    pushGraphicsState, popGraphicsState, concatTransformationMatrix, rectangle, clip, endPath, drawObject } = PDFLib;
+  const key = (s) => PDFName.of(s);
+  const src = await PDFDocument.load(bytes, { updateMetadata: false });
+  const out = await PDFDocument.create();
+  const pages = src.getPages();
+  const total = pages.length;
+  const copier = PDFObjectCopier.for(src.context, out.context);
+  let kept = 0, lost = 0;
+
+  // pdf-lib ไม่คัดลอก annotation ให้เอง จึงอ่านภาพของแต่ละอัน (appearance stream) มาวาดซ้อนบนสไลด์
+  const numbers = (arr) => Array.from({ length: arr.size() }, (_, i) => arr.lookup(i, PDFNumber).asNumber());
+  function readAnnots(page) {
+    const found = [];
+    const list = page.node.Annots();
+    for (let i = 0; list && i < list.size(); i++) {
+      try {
+        const a = list.lookup(i);
+        if (!(a instanceof PDFDict)) continue;
+        const type = String(a.lookup(key('Subtype')));
+        if (type === '/Popup' || type === '/Link') continue;
+        const flags = a.lookup(key('F'));
+        if (flags instanceof PDFNumber && (flags.asNumber() & (2 | 32))) continue; // ซ่อนอยู่
+        const ap = a.lookup(key('AP'));
+        let ref = ap instanceof PDFDict ? ap.get(key('N')) : undefined;
+        let obj = ref && src.context.lookup(ref);
+        if (obj instanceof PDFDict) { // มีหลายสถานะ เลือกตาม /AS
+          const state = a.get(key('AS'));
+          ref = state && obj.get(state);
+          obj = ref && src.context.lookup(ref);
+        }
+        if (!(ref instanceof PDFRef) || !(obj instanceof PDFStream)) { if (type !== '/Widget') lost++; continue; }
+        const r = numbers(a.lookup(key('Rect'), PDFArray));
+        const box = numbers(obj.dict.lookup(key('BBox'), PDFArray));
+        const mx = obj.dict.lookup(key('Matrix'));
+        const m = mx instanceof PDFArray ? numbers(mx) : [1, 0, 0, 1, 0, 0];
+        const xs = [], ys = [];
+        for (const x of [box[0], box[2]]) for (const y of [box[1], box[3]]) {
+          xs.push(m[0] * x + m[2] * y + m[4]);
+          ys.push(m[1] * x + m[3] * y + m[5]);
+        }
+        const tx = Math.min(...xs), ty = Math.min(...ys), tw = Math.max(...xs) - tx, th = Math.max(...ys) - ty;
+        if (!(tw > 0 && th > 0)) continue;
+        const sx = Math.abs(r[2] - r[0]) / tw, sy = Math.abs(r[3] - r[1]) / th;
+        const dest = copier.copy(ref);
+        const stream = out.context.lookup(dest);
+        stream.dict.set(key('Type'), key('XObject'));
+        stream.dict.set(key('Subtype'), key('Form'));
+        found.push({ ref: dest, m: [sx, 0, 0, sy, Math.min(r[0], r[2]) - sx * tx, Math.min(r[1], r[3]) - sy * ty] });
+      } catch (e) { lost++; }
+    }
+    return found;
+  }
+
+  const info = pages.map((page) => {
+    const c = page.getCropBox(), m = page.getMediaBox();
+    let x0 = Math.max(c.x, m.x), y0 = Math.max(c.y, m.y);
+    let x1 = Math.min(c.x + c.width, m.x + m.width), y1 = Math.min(c.y + c.height, m.y + m.height);
+    if (!(x1 > x0 && y1 > y0)) { x0 = m.x; y0 = m.y; x1 = m.x + m.width; y1 = m.y + m.height; }
+    const rot = ((page.getRotation().angle % 360) + 360) % 360;
+    const annots = readAnnots(page);
+    page.node.delete(key('Annots'));
+    return { page, x: x0, y: y0, w: x1 - x0, h: y1 - y0, rot, annots, hasContent: !!page.node.Contents() };
+  });
+
+  // ฝังทุกหน้าพร้อมกัน เพื่อให้รูปและฟอนต์ที่ใช้ร่วมกันถูกเก็บชุดเดียว
+  const withContent = info.filter((p) => p.hasContent);
+  const embedded = await out.embedPages(
+    withContent.map((p) => p.page),
+    withContent.map((p) => ({ left: p.x, bottom: p.y, right: p.x + p.w, top: p.y + p.h })),
+    withContent.map(() => [1, 0, 0, 1, 0, 0]),
+  );
+  withContent.forEach((p, i) => { p.form = embedded[i]; });
+
+  const helv = await out.embedFont(StandardFonts.Helvetica);
+  const helvBold = await out.embedFont(StandardFonts.HelveticaBold);
+  const blue = rgb(0.12, 0.31, 0.47), gray = rgb(0.45, 0.45, 0.45);
+  const makeLabel = async (text, size, color, bold) => {
+    const l = opts.label(text, size, color, bold);
+    return { ...l, img: await out.embedPng(l.png) };
+  };
+  const labels = {
+    slide: await makeLabel('สไลด์', 12, '#1f4e79', true),
+    note: await makeLabel('โน้ต', 10, '#1f4e79', true),
+    mine: await makeLabel('โน้ตของฉัน', 8, '#8c8c8c', false),
+    foot: await makeLabel(`${opts.name} — notes   |   หน้า`, 7, '#737373', false),
+  };
+  const place = (pg, l, x, baseline) =>
+    pg.drawImage(l.img, { x: x - l.pad, y: L.H - baseline - (l.h - l.base), width: l.w, height: l.h });
+  const hline = (pg, x0, x1, yTop, g, thickness) =>
+    pg.drawLine({ start: { x: x0, y: L.H - yTop }, end: { x: x1, y: L.H - yTop }, thickness, color: rgb(g, g, g) });
+
+  for (let i = 0; i < total; i++) {
+    const p = info[i];
+    const pg = out.addPage([L.W, L.H]);
+    const turned = p.rot === 90 || p.rot === 270;
+    const dw = turned ? p.h : p.w, dh = turned ? p.w : p.h;
+    const s = Math.min(L.slideW / dw, (L.H - L.top - L.bottom) / dh); // หน้าแนวตั้งจะย่อให้พอดีความสูง
+    const bx = L.left, by = L.H - L.top - dh * s;
+    const m = {
+      0: [s, 0, 0, s, bx - s * p.x, by - s * p.y],
+      90: [0, -s, s, 0, bx - s * p.y, by + s * (p.w + p.x)],
+      180: [-s, 0, 0, -s, bx + s * (p.w + p.x), by + s * (p.h + p.y)],
+      270: [0, s, -s, 0, bx + s * (p.h + p.y), by - s * p.x],
+    }[p.rot] || [s, 0, 0, s, bx - s * p.x, by - s * p.y];
+
+    pg.pushOperators(pushGraphicsState(), concatTransformationMatrix(...m), rectangle(p.x, p.y, p.w, p.h), clip(), endPath());
+    if (p.form) pg.pushOperators(drawObject(pg.node.newXObject('Slide', p.form.ref)));
+    for (const a of p.annots) {
+      pg.pushOperators(pushGraphicsState(), concatTransformationMatrix(...a.m),
+        drawObject(pg.node.newXObject('Annot', a.ref)), popGraphicsState());
+      kept++;
+    }
+    pg.pushOperators(popGraphicsState());
+    pg.drawRectangle({ x: bx, y: by, width: dw * s, height: dh * s, borderColor: rgb(0.7, 0.7, 0.7), borderWidth: 0.6 });
+
+    if (opts.lines) {
+      for (let y = L.top + 8; y < L.H - 30; y += L.gap) hline(pg, L.rightX, L.rightEnd, y, 0.88, 0.5);
+      const y0 = L.top + dh * s + 16;
+      if (y0 + 16 < L.H - 30) {
+        place(pg, labels.mine, L.left, y0);
+        for (let y = y0 + 16; y < L.H - 30; y += L.gap) hline(pg, L.left, L.left + L.slideW, y, 0.85, 0.5);
+      }
+    }
+    place(pg, labels.slide, L.left, 34);
+    pg.drawText(`${i + 1}/${total}`, { x: L.left + labels.slide.advance + 4, y: L.H - 34, size: 12, font: helvBold, color: blue });
+    place(pg, labels.note, L.rightX, 34);
+    pg.drawLine({ start: { x: L.rightX, y: L.H - 40 }, end: { x: L.rightEnd, y: L.H - 40 }, thickness: 0.8, color: blue });
+    place(pg, labels.foot, L.left, L.H - 14);
+    pg.drawText(String(i + 1), { x: L.left + labels.foot.advance + 3, y: 14, size: 7, font: helv, color: gray });
+    await onProgress(i + 1, total);
+  }
+
+  out.setTitle(opts.title);
+  return { bytes: await out.save({ objectsPerTick: 100 }), pages: total, kept, lost };
+}
+</script>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const fileInput = $('file'), drop = $('drop'), status = $('status'), saveBtn = $('save'), styleSet = $('styleSet');
+  const inViewer = !!(window.claude && window.claude.use);
+  const downloads = inViewer ? window.claude.use('downloads') : null;
+  let file = null, result = null, busy = false;
+
+  const say = (text, bad = false) => { status.textContent = text; status.classList.toggle('bad', bad); };
+  const wantsLines = () => $('styleLines').checked;
+
+  function drawPreview() {
+    const g = $('ruled');
+    g.textContent = '';
+    if (!wantsLines()) return;
+    const add = (tag, attrs, text) => {
+      const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+      for (const k in attrs) el.setAttribute(k, attrs[k]);
+      if (text) el.textContent = text;
+      g.appendChild(el);
+    };
+    const line = (x1, x2, y) => add('line', { x1, x2, y1: y, y2: y, stroke: '#d6d6d6', 'stroke-width': 1 });
+    for (let y = 60; y < 565; y += 18) line(462, 818, y);
+    add('text', { x: 24, y: 304, 'font-size': 8, fill: '#8c8c8c' }, 'โน้ตของฉัน');
+    for (let y = 320; y < 565; y += 18) line(24, 444, y);
+  }
+
+  function canvasLabel(text, size, color, bold) {
+    const S = 4, canvas = document.createElement('canvas'), g = canvas.getContext('2d');
+    const font = `${bold ? 'bold ' : ''}${size * S}px Tahoma, "Leelawadee UI", Sarabun, sans-serif`;
+    g.font = font;
+    const width = g.measureText(text).width, base = size * S * 1.25;
+    canvas.width = Math.ceil(width) + 2 * S;
+    canvas.height = Math.ceil(size * S * 1.8);
+    g.font = font;
+    g.fillStyle = color;
+    g.fillText(text, S, base);
+    return { png: canvas.toDataURL('image/png'), w: canvas.width / S, h: canvas.height / S, base: base / S, pad: 1, advance: width / S };
+  }
+
+  async function convert() {
+    if (!file || busy) return;
+    if (!window.PDFLib) { say('โหลดตัวแปลง PDF ไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วรีเฟรชหน้า', true); return; }
+    busy = true; result = null; saveBtn.hidden = true; fileInput.disabled = true; styleSet.disabled = true;
+    const lines = wantsLines();
+    try {
+      say('กำลังอ่านไฟล์…');
+      await new Promise((r) => setTimeout(r, 30));
+      try { await document.fonts.load('700 48px Sarabun', 'สไลด์'); } catch (e) {}
+      const stem = file.name.replace(/\.pdf$/i, '');
+      const filename = `${stem}_notes${lines ? '' : '_nolines'}.pdf`;
+      const made = await makeNotesPdf(window.PDFLib, await file.arrayBuffer(),
+        { lines, name: file.name, title: filename, label: canvasLabel },
+        async (n, total) => {
+          if (n % 5 === 0 || n === total) {
+            say(n === total ? 'กำลังบันทึก PDF…' : `กำลังจัดหน้า ${n}/${total}`);
+            await new Promise((r) => setTimeout(r, 0));
+          }
+        });
+      result = { filename, blob: new Blob([made.bytes], { type: 'application/pdf' }) };
+      const mb = (result.blob.size / 1048576).toFixed(1);
+      let text = `เสร็จแล้ว ${made.pages} หน้า ขนาด ${mb} MB`;
+      if (made.kept) text += ` เก็บโน้ตหรือไฮไลต์เดิมไว้ ${made.kept} จุด`;
+      if (made.lost) text += ` มีโน้ตเดิม ${made.lost} จุดที่แสดงไม่ได้ ให้เทียบกับไฟล์ต้นฉบับ`;
+      say(text, made.lost > 0);
+      saveBtn.hidden = false;
+    } catch (e) {
+      console.error(e);
+      say(/encrypt/i.test(String(e && e.message))
+        ? 'ไฟล์นี้ถูกเข้ารหัสไว้ จึงแปลงไม่ได้ ให้เปิดไฟล์แล้วพิมพ์เป็น PDF ใหม่ (Print to PDF) จากนั้นลองอีกครั้ง'
+        : 'แปลงไฟล์นี้ไม่สำเร็จ ไฟล์อาจเสียหรือใหญ่เกินหน่วยความจำของเครื่อง ลองพิมพ์เป็น PDF ใหม่แล้วเลือกอีกครั้ง', true);
+    } finally {
+      busy = false; fileInput.disabled = false; styleSet.disabled = false;
+    }
+  }
+
+  function choose(f) {
+    if (!f || busy) return;
+    if (!/\.pdf$/i.test(f.name) && f.type !== 'application/pdf') { say('เลือกได้เฉพาะไฟล์ PDF', true); return; }
+    file = f;
+    $('dropTitle').textContent = f.name;
+    $('dropHint').textContent = 'ลากไฟล์ใหม่มาวาง หรือกดเพื่อเปลี่ยนไฟล์';
+    convert();
+  }
+
+  fileInput.addEventListener('change', () => { choose(fileInput.files[0]); fileInput.value = ''; });
+  for (const type of ['dragover', 'drop']) window.addEventListener(type, (e) => e.preventDefault());
+  drop.addEventListener('dragover', () => drop.classList.add('over'));
+  drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+  drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('over'); choose(e.dataTransfer.files[0]); });
+  styleSet.addEventListener('change', () => { drawPreview(); convert(); });
+
+  saveBtn.addEventListener('click', async () => {
+    if (!result) return;
+    if (!inViewer) {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(result.blob);
+      a.download = result.filename;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      return;
+    }
+    const d = await downloads;
+    if (!d) { say('หน้านี้บันทึกไฟล์ไม่ได้ ลองเปิดผ่านเบราว์เซอร์บนคอมพิวเตอร์', true); return; }
+    try { await d.save({ filename: result.filename, data: result.blob }); }
+    catch (e) { if (e.code !== 'declined') say('บันทึกไฟล์ไม่สำเร็จ รอสักครู่แล้วกดดาวน์โหลดอีกครั้ง', true); }
+  });
+
+  drawPreview();
+})();
+</script>
